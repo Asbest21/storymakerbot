@@ -4,7 +4,6 @@
 
 from __future__ import annotations
 from functools import lru_cache
-from typing import List
 from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -23,7 +22,7 @@ class Settings(BaseSettings):
     # Если пусто — polling (для локальной разработки)
 
     # ── Администраторы ────────────────────────────────────────────
-    ADMIN_IDS: List[int] = []           # telegram_user_id администраторов
+    ADMIN_IDS: list[int] = []           # telegram_user_id администраторов
     ADMIN_SECRET: str = ""              # Bearer-токен для /api/admin/* (опционально)
 
     # ── База данных ───────────────────────────────────────────────
@@ -51,10 +50,13 @@ class Settings(BaseSettings):
 
     @field_validator("ADMIN_IDS", mode="before")
     @classmethod
-    def parse_admin_ids(cls, v):
+    def parse_admin_ids(cls, v: object) -> list[int]:
+        """Принимает '123,456' или [123, 456] — pydantic v2 совместимо."""
         if isinstance(v, str):
             return [int(x.strip()) for x in v.split(",") if x.strip()]
-        return v
+        if isinstance(v, (list, tuple)):
+            return [int(x) for x in v]
+        return []
 
     @property
     def webhook_url(self) -> str:
