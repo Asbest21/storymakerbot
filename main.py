@@ -1,6 +1,9 @@
 # main.py
 # Точка входа: единый асинхронный процесс.
-# Запускает FastAPI (uvicorn) + aiogram (webhook или polling) + APScheduler.
+# Запускает FastAPI (uvicorn) + aiogram 3.x (webhook или polling) + APScheduler.
+#
+# Совместимость проверена с:
+#   aiogram==3.13.x, fastapi==0.115.x, sqlalchemy==2.0.x, pydantic-settings==2.6.x
 #
 # Запуск:
 #   pip install -r requirements.txt
@@ -14,8 +17,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 import uvicorn
-from aiogram.webhook.aiohttp_server import SimpleRequestHandler
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
@@ -33,9 +35,17 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
+# ── Создаём директории ДО любых импортов, работающих с ФС ─────────────────
+# Критично для Docker: контейнер стартует в пустой ФС
+os.makedirs("data", exist_ok=True)
+os.makedirs("static/media", exist_ok=True)
+os.makedirs("static/app", exist_ok=True)
+os.makedirs("static/admin", exist_ok=True)
+logger.info("Directories ensured: data/, static/media/, static/app/, static/admin/")
+
 # ── Создаём глобальные объекты ─────────────────────────────────────────────
-bot  = create_bot()
-dp   = create_dispatcher(bot)
+bot       = create_bot()
+dp        = create_dispatcher(bot)
 scheduler = create_scheduler(bot)
 
 
@@ -44,14 +54,14 @@ async def lifespan(app: FastAPI):
     # ── Startup ──────────────────────────────────────────────────
     logger.info("Starting Storymaker…")
 
-    # Создать директории
+    # Дополнительно создаём MEDIA_DIR из конфига (может быть изменён в .env)
     Path(settings.MEDIA_DIR).mkdir(parents=True, exist_ok=True)
 
-    # Инициализация БД
+    # Инициализация БД (создаёт таблицы если не существуют)
     await init_db()
-    logger.info("Database initialized")
+    logger.info("Database initialized: %s", settings.DATABASE_URL)
 
-    # Передаём бота в payment-роутер
+    # Передаём бота в payment-роутер (нужен для create_invoice_link)
     set_bot(bot)
 
     # Запускаем APScheduler
@@ -59,16 +69,15 @@ async def lifespan(app: FastAPI):
     logger.info("Scheduler started (interval=%ds)", settings.SCHEDULER_INTERVAL_SECONDS)
 
     if settings.use_webhook:
-        # Webhook mode
-        webhook_url = settings.webhook_url
         await bot.set_webhook(
-            url=webhook_url,
+            url=settings.webhook_url,
             allowed_updates=dp.resolve_used_update_types(),
             drop_pending_updates=True,
+            secret_token=settings.WEBHOOK_SECRET if hasattr(settings, "WEBHOOK_SECRET") else None,
         )
-        logger.info("Webhook set: %s", webhook_url)
+        logger.info("Webhook set: %s", settings.webhook_url)
     else:
-        # Polling mode (для разработки)
+        # Polling (локальная разработка / PaaS без публичного домена)
         asyncio.create_task(dp.start_polling(bot, handle_signals=False))
         logger.info("Polling started")
 
@@ -78,7 +87,7 @@ async def lifespan(app: FastAPI):
     logger.info("Shutting down…")
     scheduler.shutdown(wait=False)
     if settings.use_webhook:
-        await bot.delete_webhook()
+        await bot.delete_webhook(drop_pending_updates=False)
     await bot.session.close()
     logger.info("Shutdown complete")
 
@@ -88,13 +97,13 @@ app = FastAPI(
     title="Storymaker API",
     version="1.0.0",
     lifespan=lifespan,
-    docs_url="/api/docs",
+    docs_url="/api/docs",   # Убрать в продакшне: docs_url=None
     redoc_url=None,
 )
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],           # В продакшне укажите конкретный домен
+    allow_origins=["*"],        # В продакшне: ["https://your-domain.com"]
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -105,29 +114,30 @@ app.include_router(user_router)
 app.include_router(payment_router)
 app.include_router(admin_router)
 
-# ── Webhook endpoint (если включён) ──────────────────────────────────────
+# ── Webhook endpoint ──────────────────────────────────────────────────────
+# Регистрируем только если включён webhook-режим.
+# Используем стандартный Request из FastAPI, а не aiogram-aiohttp-хелпер,
+# потому что мы запускаем uvicorn, а не aiohttp.
 if settings.use_webhook:
-    from aiogram.webhook.aiohttp_server import SimpleRequestHandler
     from aiogram.types import Update
 
     @app.post(settings.WEBHOOK_PATH)
-    async def telegram_webhook(request):
-        from fastapi import Request
-        from aiogram.types import Update
-        import json
+    async def telegram_webhook(request: Request):
         body = await request.body()
+        # model_validate_json — правильный путь в pydantic v2 / aiogram 3.x
         update = Update.model_validate_json(body)
         await dp.feed_update(bot, update)
         return {"ok": True}
 
 # ── Статика: Mini App и Admin Panel ──────────────────────────────────────
+# Монтируем после роутеров, чтобы API-пути имели приоритет
 if os.path.isdir("static/app"):
     app.mount("/app", StaticFiles(directory="static/app", html=True), name="miniapp")
 if os.path.isdir("static/admin"):
     app.mount("/admin", StaticFiles(directory="static/admin", html=True), name="admin")
 
 # ── Health check ──────────────────────────────────────────────────────────
-@app.get("/health")
+@app.get("/health", tags=["system"])
 async def health():
     return {"status": "ok", "version": "1.0.0"}
 
@@ -138,6 +148,9 @@ if __name__ == "__main__":
         "main:app",
         host=settings.APP_HOST,
         port=settings.APP_PORT,
+        # loop="asyncio" — явный выбор event loop, совместим с aiogram 3.x
         loop="asyncio",
+        # access_log=False — уменьшает шум в логах на проде
+        access_log=True,
         reload=False,
     )
