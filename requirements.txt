@@ -3,6 +3,7 @@ fastapi
 uvicorn
 python-multipart
 sqlalchemy
+greenlet
 aiosqlite
 apscheduler
 pydantic-settings
