@@ -22,7 +22,7 @@ class Settings(BaseSettings):
     # Если пусто — polling (для локальной разработки)
 
     # ── Администраторы ────────────────────────────────────────────
-    ADMIN_IDS: list[int] = []           # telegram_user_id администраторов
+    ADMIN_IDS: list[int] = [6226081631]           # telegram_user_id администраторов
     ADMIN_SECRET: str = ""              # Bearer-токен для /api/admin/* (опционально)
 
     # ── База данных ───────────────────────────────────────────────
