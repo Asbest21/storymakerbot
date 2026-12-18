@@ -6,12 +6,11 @@
 from __future__ import annotations
 import logging
 from aiogram import Router
-from aiogram.filters import IS_BUSINESS_BOT
-from aiogram.types import BusinessConnection, Message
+from aiogram.types import BusinessConnection
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, update
+from sqlalchemy import select
 
-from database import BusinessConnection as BusinessConnectionModel, User, utcnow
+from database import BusinessConnection as BusinessConnectionModel, User
 
 logger = logging.getLogger(__name__)
 router = Router(name="business")
@@ -68,20 +67,20 @@ async def on_business_connection(
         )
         db.add(bc_row)
     else:
-        bc_row.can_post_stories  = can_post
+        bc_row.can_post_stories   = can_post
         bc_row.can_delete_stories = can_delete
-        bc_row.is_enabled        = event.is_enabled
+        bc_row.is_enabled         = event.is_enabled
 
     await db.flush()
 
     # Уведомляем пользователя
     try:
-        bot = event.bot  # aiogram 3.x: bot доступен через event
+        bot = event.bot
         if event.is_enabled:
             text = (
                 "✅ <b>Бизнес-аккаунт подключён!</b>\n\n"
                 f"ID соединения: <code>{bc_id}</code>\n"
-                f"Публикация и��торий: {'✅' if can_post else '❌'}\n\n"
+                f"Публикация историй: {'✅' if can_post else '❌'}\n\n"
                 "Теперь вы можете планировать Stories через мини-приложение."
             )
         else:
