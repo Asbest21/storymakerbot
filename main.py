@@ -144,10 +144,11 @@ async def health():
 
 # ── Запуск ────────────────────────────────────────────────────────────────
 if __name__ == "__main__":
+    port = int(os.environ.get("PORT", os.environ.get("APP_PORT", 8080)))
     uvicorn.run(
         app,
-        host=settings.APP_HOST,
-        port=settings.APP_PORT,
+        host="0.0.0.0",
+        port=port,
         loop="asyncio",
         access_log=True,
         reload=False,
