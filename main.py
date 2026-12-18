@@ -8,6 +8,11 @@
 # Запуск:
 #   pip install -r requirements.txt
 #   python main.py
+from fastapi.responses import RedirectResponse
+
+@app.get("/")
+async def root():
+    return RedirectResponse(url="/app/")
 
 from __future__ import annotations
 import asyncio
