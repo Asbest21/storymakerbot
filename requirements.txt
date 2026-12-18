@@ -1,23 +1,10 @@
-# requirements.txt — зависимости проекта Сторимейкер
-# Установка: pip install -r requirements.txt
-
-# ── Telegram ──────────────────────────────────────────────
-aiogram==3.13.1
-
-# ── Web Framework ─────────────────────────────────────────
-fastapi==0.115.5
-uvicorn[standard]==0.32.1
-python-multipart==0.0.12         # Для UploadFile / Form
-
-# ── Database ──────────────────────────────────────────────
-sqlalchemy==2.0.36
-aiosqlite==0.20.0
-
-# ── Scheduler ─────────────────────────────────────────────
-apscheduler==3.10.4
-
-# ── Settings ──────────────────────────────────────────────
-pydantic-settings==2.6.1
-
-# ── Utilities ─────────────────────────────────────────────
-python-dotenv==1.0.1
+aiogram
+fastapi
+uvicorn
+python-multipart
+sqlalchemy
+aiosqlite
+apscheduler
+pydantic-settings
+python-dotenv
+aiofiles
