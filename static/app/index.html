@@ -1,0 +1,831 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
+<title>Сторимейкер</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{
+  --bg:#0f0f17;--surface:rgba(255,255,255,.07);--surface2:rgba(255,255,255,.12);
+  --border:rgba(255,255,255,.1);--text:#f5f5f7;--text2:rgba(245,245,247,.6);
+  --text3:rgba(245,245,247,.32);--accent:#5288c1;--accent2:#6ab3f3;
+  --success:#30d158;--warn:#ff9f0a;--danger:#ff453a;
+  --r:16px;--rs:10px;--nav:68px;--safe:env(safe-area-inset-bottom,0px);
+}
+body.light{
+  --bg:#f2f2f7;--surface:rgba(0,0,0,.04);--surface2:rgba(0,0,0,.08);
+  --border:rgba(0,0,0,.09);--text:#1c1c1e;--text2:rgba(28,28,30,.55);
+  --text3:rgba(28,28,30,.3);
+}
+html,body{height:100%;background:var(--bg);color:var(--text);
+  font-family:-apple-system,'SF Pro Display','Segoe UI',system-ui,sans-serif;overflow:hidden}
+/* ── LOADING ── */
+#loading{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;
+  justify-content:center;gap:14px;z-index:1000;background:var(--bg);transition:opacity .4s}
+#loading.out{opacity:0;pointer-events:none}
+.ld-icon{font-size:60px;animation:beat 1.6s ease-in-out infinite}
+.ld-title{font-size:22px;font-weight:800}
+.ld-sub{font-size:14px;color:var(--text2)}
+.spinner{width:30px;height:30px;border:2.5px solid var(--border);border-top-color:var(--accent);
+  border-radius:50%;animation:spin .75s linear infinite}
+@keyframes beat{0%,100%{transform:scale(1)}50%{transform:scale(1.1)}}
+@keyframes spin{to{transform:rotate(360deg)}}
+/* ── SHELL ── */
+#shell{display:flex;flex-direction:column;height:100vh;visibility:hidden}
+#shell.show{visibility:visible}
+.screens{flex:1;position:relative;overflow:hidden}
+.screen{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;
+  padding-bottom:calc(var(--nav) + var(--safe) + 20px);
+  opacity:0;transform:translateX(28px);pointer-events:none;
+  transition:opacity .28s ease,transform .28s ease;-webkit-overflow-scrolling:touch}
+.screen.active{opacity:1;transform:none;pointer-events:auto}
+.screen.out{opacity:0;transform:translateX(-28px);pointer-events:none}
+/* ── NAV ── */
+.bot-nav{height:var(--nav);padding-bottom:var(--safe);
+  background:rgba(15,15,23,.8);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);
+  border-top:1px solid var(--border);display:flex;align-items:flex-start;
+  justify-content:space-around;padding-top:9px;flex-shrink:0}
+body.light .bot-nav{background:rgba(242,242,247,.88)}
+.ni{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;
+  cursor:pointer;border:none;background:none;color:var(--text3);padding:4px 0;
+  transition:color .2s}
+.ni.on{color:var(--accent)}
+.ni-ic{font-size:23px;position:relative;transition:transform .2s}
+.ni.on .ni-ic{transform:scale(1.12)}
+.ni-lb{font-size:10px;font-weight:700;letter-spacing:.04em}
+.dot{position:absolute;top:-2px;right:-4px;width:8px;height:8px;
+  background:var(--danger);border-radius:50%;display:none}
+.dot.on{display:block}
+/* ── CARDS ── */
+.card{background:var(--surface);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+  border:1px solid var(--border);border-radius:var(--r);padding:16px}
+.sec{padding:12px 16px 0}
+.sec-ttl{font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.09em;
+  color:var(--text3);margin-bottom:10px}
+.sh{padding:16px 16px 8px;display:flex;align-items:center;justify-content:space-between}
+.sh-t{font-size:28px;font-weight:800}
+/* ── BADGES ── */
+.bdg{display:inline-flex;align-items:center;gap:3px;padding:3px 10px;
+  border-radius:20px;font-size:12px;font-weight:700}
+.bdg-g{background:rgba(48,209,88,.14);color:var(--success)}
+.bdg-y{background:rgba(255,159,10,.14);color:var(--warn)}
+.bdg-r{background:rgba(255,69,58,.14);color:var(--danger)}
+.bdg-b{background:rgba(82,136,193,.14);color:var(--accent2)}
+/* ── BUTTONS ── */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  padding:12px 20px;border-radius:var(--rs);border:none;font-size:15px;font-weight:700;
+  cursor:pointer;transition:all .2s;outline:none;white-space:nowrap;font-family:inherit}
+.btn:active{transform:scale(.96)}
+.btn-p{background:var(--accent);color:#fff}
+.btn-p:hover{filter:brightness(1.12)}
+.btn-g{background:var(--surface);color:var(--text);border:1px solid var(--border)}
+.btn-d{background:rgba(255,69,58,.12);color:var(--danger)}
+.btn-bl{width:100%}
+.btn-sm{padding:7px 14px;font-size:13px}
+/* ── FORM ── */
+.fg{margin-bottom:12px}
+.fl{font-size:13px;font-weight:600;color:var(--text2);margin-bottom:6px;
+  display:flex;align-items:center;justify-content:space-between}
+.fl .cc{font-weight:400;color:var(--text3)}
+.fi,.fta{width:100%;background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--rs);padding:12px 14px;color:var(--text);font-size:15px;
+  font-family:inherit;outline:none;transition:border-color .2s;-webkit-appearance:none}
+.fi:focus,.fta:focus{border-color:var(--accent)}
+.fta{resize:vertical;min-height:80px;line-height:1.5}
+.fh{font-size:12px;color:var(--text3);margin-top:5px}
+select.fi{cursor:pointer}
+/* ── CHECKBOX ── */
+.cbx{display:flex;align-items:center;gap:10px;padding:12px 14px;
+  background:var(--surface);border:1px solid var(--border);border-radius:var(--rs);cursor:pointer}
+.cbx input{width:20px;height:20px;accent-color:var(--accent);cursor:pointer;flex-shrink:0}
+.cbx-info{flex:1}
+.cbx-lb{font-size:14px;font-weight:600}
+.cbx-ds{font-size:12px;color:var(--text2);margin-top:1px}
+.disc{background:linear-gradient(135deg,#f9e2af,#fab387);color:#1c1c1e;
+  font-size:11px;font-weight:800;padding:2px 8px;border-radius:20px}
+/* ── PLAN RING ── */
+.pc{display:flex;align-items:center;gap:16px}
+.rw{position:relative;flex-shrink:0;width:84px;height:84px}
+.rt{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.rn{font-size:20px;font-weight:800}
+.ro{font-size:11px;color:var(--text2)}
+.pi{flex:1}
+.pn{font-size:18px;font-weight:800}
+.pd{font-size:13px;color:var(--text2);margin-top:3px}
+/* ── CONNECTION ── */
+.cs{display:flex;align-items:center;gap:10px;padding:14px;
+  background:var(--surface);border:1px solid var(--border);border-radius:var(--r)}
+.sdot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+.sdot-g{background:var(--success);box-shadow:0 0 8px var(--success)}
+.sdot-r{background:var(--danger);box-shadow:0 0 8px var(--danger)}
+/* ── STEPS ── */
+.steps{display:flex;flex-direction:column;gap:9px}
+.step{display:flex;align-items:flex-start;gap:12px;padding:11px 13px;
+  background:var(--surface);border:1px solid var(--border);border-radius:var(--rs)}
+.snum{width:28px;height:28px;border-radius:50%;background:var(--accent);color:#fff;
+  font-size:13px;font-weight:800;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.stxt{font-size:14px;line-height:1.45}
+.stxt strong{color:var(--accent2)}
+/* ── PHONE FRAME ── */
+.pw{display:flex;justify-content:center;padding:16px 16px 8px}
+.pf{position:relative;width:188px;aspect-ratio:9/16;background:#000;
+  border-radius:30px;border:2.5px solid rgba(255,255,255,.18);overflow:hidden;
+  box-shadow:0 28px 70px rgba(0,0,0,.55),inset 0 0 0 1px rgba(255,255,255,.06);flex-shrink:0}
+.pbg{position:absolute;inset:0;background:linear-gradient(145deg,#1a1a2e,#16213e,#0f3460);
+  display:flex;align-items:center;justify-content:center;overflow:hidden}
+.pbg img,.pbg video{width:100%;height:100%;object-fit:cover}
+.pnm{display:flex;flex-direction:column;align-items:center;gap:6px;color:rgba(255,255,255,.35)}
+.pnm .ic{font-size:30px}
+.pnm .tx{font-size:10px}
+.ptb{position:absolute;top:0;left:0;right:0;padding:8px 12px 4px;
+  display:flex;align-items:center;justify-content:space-between;
+  background:linear-gradient(to bottom,rgba(0,0,0,.55),transparent)}
+.ptm{font-size:11px;font-weight:700;color:#fff}
+.pbar{position:absolute;top:19px;left:8px;right:8px;height:2px;
+  background:rgba(255,255,255,.25);border-radius:1px}
+.pbarf{height:100%;background:#fff;width:55%;border-radius:1px}
+.pbot{position:absolute;bottom:0;left:0;right:0;padding:10px;
+  background:linear-gradient(to top,rgba(0,0,0,.72),transparent)}
+.pcap{font-size:10px;color:#fff;line-height:1.45;margin-bottom:6px;word-break:break-word}
+.plb{display:none;align-items:center;justify-content:center;gap:3px;
+  background:rgba(255,255,255,.18);backdrop-filter:blur(10px);
+  border:1px solid rgba(255,255,255,.28);border-radius:20px;padding:4px 10px;
+  font-size:9px;font-weight:700;color:#fff}
+.plb.on{display:flex}
+/* ── UPLOAD ── */
+.ua{border:2px dashed var(--border);border-radius:var(--r);padding:22px 14px;
+  text-align:center;cursor:pointer;transition:all .2s;position:relative;overflow:hidden}
+.ua:hover,.ua.drag{border-color:var(--accent);background:rgba(82,136,193,.07)}
+.ua input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.ua-ic{font-size:34px;margin-bottom:7px}
+.ua-tx{font-size:15px;font-weight:600}
+.ua-sub{font-size:12px;color:var(--text2);margin-top:3px}
+.ua-prev{font-size:12px;color:var(--success);margin-top:5px}
+/* ── STORY CARDS ── */
+.sl{display:flex;flex-direction:column;gap:10px}
+.sc{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);
+  padding:13px;display:flex;gap:12px;align-items:flex-start}
+.sth{width:48px;height:48px;border-radius:10px;background:var(--surface2);
+  flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:22px}
+.si{flex:1;min-width:0}
+.st{font-size:14px;font-weight:700}
+.scap{font-size:13px;color:var(--text2);margin-top:2px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sact{display:flex;gap:6px;margin-top:8px}
+.serr{font-size:11px;color:var(--danger);margin-top:4px}
+/* ── TABS ── */
+.tbr{display:flex;background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--rs);padding:3px;gap:3px}
+.tbb{flex:1;padding:8px;border:none;background:none;border-radius:8px;
+  font-size:13px;font-weight:700;color:var(--text2);cursor:pointer;transition:all .2s;font-family:inherit}
+.tbb.on{background:var(--accent);color:#fff}
+/* ── MODAL ── */
+.mo{position:fixed;inset:0;background:rgba(0,0,0,.58);backdrop-filter:blur(10px);
+  -webkit-backdrop-filter:blur(10px);z-index:200;display:none;align-items:flex-end}
+.mo.on{display:flex;animation:mfin .22s ease}
+@keyframes mfin{from{opacity:0}to{opacity:1}}
+.ms{width:100%;background:var(--bg);border-radius:24px 24px 0 0;
+  padding:6px 20px calc(20px + var(--safe));animation:msup .3s cubic-bezier(.34,1.56,.64,1)}
+@keyframes msup{from{transform:translateY(100%)}to{transform:translateY(0)}}
+.mh{width:40px;height:4px;background:var(--border);border-radius:2px;margin:8px auto 16px}
+.mt-mo{font-size:20px;font-weight:800;margin-bottom:3px}
+.ms-mo{font-size:14px;color:var(--text2);margin-bottom:18px}
+/* ── PLAN OPTIONS ── */
+.po{padding:15px;border-radius:var(--r);border:1.5px solid var(--border);
+  cursor:pointer;transition:all .2s;position:relative;overflow:hidden;margin-bottom:10px}
+.po:hover{border-color:var(--accent)}
+.po.feat{border-color:var(--accent)}
+.po.feat::after{content:'Лучший выбор';position:absolute;top:9px;right:-22px;
+  background:var(--accent);color:#fff;font-size:9px;font-weight:800;
+  padding:3px 30px;transform:rotate(35deg);letter-spacing:.05em}
+.po-nm{font-size:17px;font-weight:800}
+.po-ds{font-size:13px;color:var(--text2);margin-top:3px}
+.po-pr{display:flex;align-items:center;gap:6px;margin-top:10px}
+.po-st{font-size:20px;font-weight:800;color:var(--accent2)}
+.po-sl{font-size:13px;color:var(--text2)}
+/* ── STAT ROW ── */
+.sr{display:flex;align-items:center;justify-content:space-between;
+  padding:10px 0;border-bottom:1px solid var(--border)}
+.sr:last-child{border-bottom:none}
+.sr-l{font-size:14px;color:var(--text2)}
+.sr-v{font-size:14px;font-weight:700}
+/* ── EMPTY ── */
+.emp{display:flex;flex-direction:column;align-items:center;
+  justify-content:center;padding:48px 24px;text-align:center;gap:9px}
+.emp-ic{font-size:46px}
+.emp-t{font-size:18px;font-weight:700}
+.emp-d{font-size:14px;color:var(--text2)}
+/* ── TOAST ── */
+.toast{position:fixed;bottom:calc(var(--nav) + 14px);left:50%;
+  transform:translateX(-50%);background:rgba(28,28,36,.92);
+  backdrop-filter:blur(16px);color:#fff;padding:10px 20px;
+  border-radius:20px;font-size:14px;font-weight:600;white-space:nowrap;
+  transition:opacity .3s,transform .3s;z-index:999;border:1px solid rgba(255,255,255,.1)}
+.toast.h{opacity:0;transform:translateX(-50%) translateY(8px);pointer-events:none}
+/* ── UTILS ── */
+.mt8{margin-top:8px}.mt12{margin-top:12px}.mt16{margin-top:16px}
+.row{display:flex;gap:8px;align-items:center}.jb{justify-content:space-between}
+.hid{display:none!important}
+input[type=datetime-local]{color-scheme:dark}
+body.light input[type=datetime-local]{color-scheme:light}
+</style>
+</head>
+<body>
+
+<!-- Loading -->
+<div id="loading">
+  <div class="ld-icon">🎬</div>
+  <div class="ld-title">Сторимейкер</div>
+  <div class="ld-sub">Инициализация...</div>
+  <div class="spinner"></div>
+</div>
+
+<!-- Shell -->
+<div id="shell">
+  <div class="screens">
+
+    <!-- ═══ SCREEN 1: HOME ═══ -->
+    <div id="s-home" class="screen active">
+      <div class="sh">
+        <div>
+          <div class="sh-t">Привет 👋</div>
+          <div style="font-size:14px;color:var(--text2)" id="uName">Загрузка…</div>
+        </div>
+        <span class="bdg bdg-b" id="planBdg">—</span>
+      </div>
+
+      <!-- Business Connection -->
+      <div class="sec">
+        <div class="sec-ttl">Бизнес-аккаунт</div>
+        <div id="bcOn" class="hid">
+          <div class="cs">
+            <div class="sdot sdot-g"></div>
+            <div style="flex:1"><div style="font-size:15px;font-weight:700">Подключён ✓</div>
+              <div style="font-size:12px;color:var(--text2)" id="bcId">ID: —</div></div>
+            <span class="bdg bdg-g">Активен</span>
+          </div>
+        </div>
+        <div id="bcOff">
+          <div class="cs" style="margin-bottom:10px">
+            <div class="sdot sdot-r"></div>
+            <div style="flex:1"><div style="font-size:15px;font-weight:700">Не подключён</div>
+              <div style="font-size:12px;color:var(--text2)">Нужен Telegram Business</div></div>
+          </div>
+          <div class="steps">
+            <div class="step"><div class="snum">1</div>
+              <div class="stxt">Откройте <strong>Настройки → Telegram для бизнеса</strong></div></div>
+            <div class="step"><div class="snum">2</div>
+              <div class="stxt">Перейдите в раздел <strong>Чат-боты</strong></div></div>
+            <div class="step"><div class="snum">3</div>
+              <div class="stxt">Найдите <strong>@storymaker_bot</strong> и выдайте право на <strong>публикацию Stories</strong></div></div>
+            <div class="step"><div class="snum">4</div>
+              <div class="stxt">Вернитесь — соединение появится автоматически 🎉</div></div>
+          </div>
+          <button class="btn btn-g btn-bl mt12" onclick="refreshConn()">🔄 Проверить подключение</button>
+        </div>
+      </div>
+
+      <!-- Plan -->
+      <div class="sec mt12">
+        <div class="sec-ttl">Мой тариф</div>
+        <div class="card">
+          <div class="pc">
+            <div class="rw">
+              <svg width="84" height="84" viewBox="0 0 84 84">
+                <circle cx="42" cy="42" r="35" fill="none" stroke="var(--border)" stroke-width="6"/>
+                <circle id="ring" cx="42" cy="42" r="35" fill="none" stroke="var(--accent)" stroke-width="6"
+                  stroke-linecap="round" stroke-dasharray="219.9" stroke-dashoffset="219.9"
+                  transform="rotate(-90 42 42)" style="transition:stroke-dashoffset 1s ease,stroke .4s"/>
+              </svg>
+              <div class="rt"><div class="rn" id="rNum">0</div><div class="ro" id="rOf">/5</div></div>
+            </div>
+            <div class="pi">
+              <div class="pn" id="pName">—</div>
+              <div class="pd" id="pDesc">Загрузка…</div>
+              <button class="btn btn-p btn-sm mt8" onclick="openPlans()">⭐ Сменить тариф</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Stats -->
+      <div class="sec mt12">
+        <div class="sec-ttl">Статистика</div>
+        <div class="card">
+          <div class="sr"><div class="sr-l">📅 В очереди</div><div class="sr-v" id="stPend">—</div></div>
+          <div class="sr"><div class="sr-l">✅ Опубликовано</div><div class="sr-v" id="stPost">—</div></div>
+          <div class="sr"><div class="sr-l">❌ С ошибкой</div><div class="sr-v" id="stFail">—</div></div>
+        </div>
+      </div>
+      <div style="height:16px"></div>
+    </div>
+
+    <!-- ═══ SCREEN 2: CONSTRUCTOR ═══ -->
+    <div id="s-ctor" class="screen">
+      <div class="sh">
+        <div class="sh-t">🎬 Конструктор</div>
+        <button class="btn btn-g btn-sm" onclick="resetCtor()">Сбросить</button>
+      </div>
+
+      <!-- Phone Preview -->
+      <div class="pw">
+        <div class="pf">
+          <div class="pbg" id="pbg">
+            <div class="pnm" id="pnm"><div class="ic">📷</div><div class="tx">Выберите медиафайл</div></div>
+            <img id="pImg" style="display:none" alt="">
+            <video id="pVid" style="display:none" muted loop autoplay playsinline></video>
+          </div>
+          <div class="ptb">
+            <div class="ptm" id="pClock">12:00</div>
+            <div style="font-size:9px;color:#fff">●●●</div>
+          </div>
+          <div class="pbar"><div class="pbarf"></div></div>
+          <div class="pbot">
+            <div class="pcap" id="pCap" style="display:none"></div>
+            <div class="plb" id="pLnk">🔗 <span id="pLnkTx">Перейти</span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Form -->
+      <div class="sec">
+        <!-- Upload -->
+        <div class="fg">
+          <div class="ua" id="ua">
+            <input type="file" id="fInp" accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime" onchange="onFile(this)">
+            <div class="ua-ic">📁</div>
+            <div class="ua-tx">Фото или видео</div>
+            <div class="ua-sub">JPG · PNG · WEBP · MP4 · MOV · до 50 МБ</div>
+            <div class="ua-prev" id="uaPrev"></div>
+          </div>
+        </div>
+
+        <!-- Caption -->
+        <div class="fg">
+          <div class="fl">Подпись <span class="cc"><span id="cLen">0</span>/200</span></div>
+          <textarea class="fta" id="capInp" placeholder="Текст подписи к истории…" maxlength="200"
+            oninput="onCap(this)"></textarea>
+        </div>
+
+        <!-- Link -->
+        <div class="fg">
+          <div class="fl">Ссылка <span class="cc">необязательно</span></div>
+          <input type="url" class="fi" id="lnkInp" placeholder="https://example.com" oninput="onLnk(this)">
+          <input type="text" class="fi mt8" id="lnkTxInp" placeholder="Текст кнопки: Узнать подробнее"
+            maxlength="64" oninput="onLnkTx(this)">
+        </div>
+
+        <!-- Bot mention -->
+        <div class="fg">
+          <label class="cbx">
+            <input type="checkbox" id="botCbx">
+            <div class="cbx-info">
+              <div class="cbx-lb">🤖 Добавить отметку бота</div>
+              <div class="cbx-ds">Автоматически упомянуть @storymaker_bot</div>
+            </div>
+            <span class="disc">−30%</span>
+          </label>
+        </div>
+
+        <!-- Datetime -->
+        <div class="fg">
+          <div class="fl">Дата и время публикации</div>
+          <input type="datetime-local" class="fi" id="dtInp">
+          <div class="fh" id="tzH">Ваш часовой пояс определяется автоматически</div>
+        </div>
+
+        <!-- BC select -->
+        <div class="fg">
+          <div class="fl">Бизнес-аккаунт</div>
+          <select class="fi" id="bcSel"><option value="">Загрузка…</option></select>
+        </div>
+
+        <button class="btn btn-p btn-bl" id="schedBtn" onclick="scheduleStory()" style="margin-top:4px">
+          📅 Запланировать Story
+        </button>
+        <div style="height:20px"></div>
+      </div>
+    </div>
+
+    <!-- ═══ SCREEN 3: QUEUE ═══ -->
+    <div id="s-queue" class="screen">
+      <div class="sh">
+        <div class="sh-t">📋 Очередь</div>
+        <button class="btn btn-g btn-sm" onclick="loadQueue()">↻ Обновить</button>
+      </div>
+      <div class="sec">
+        <div class="tbr">
+          <button class="tbb on" id="tbPend" onclick="switchTab('pending')">⏳ Запланированные</button>
+          <button class="tbb" id="tbPost" onclick="switchTab('posted')">✅ Опубликованные</button>
+        </div>
+      </div>
+      <div class="sec mt12">
+        <div id="sList" class="sl">
+          <div class="emp"><div class="spinner"></div></div>
+        </div>
+      </div>
+      <div style="height:16px"></div>
+    </div>
+  </div>
+
+  <!-- Bottom Nav -->
+  <nav class="bot-nav">
+    <button class="ni on" id="n-home" onclick="goTo('home')">
+      <div class="ni-ic">🏠</div><div class="ni-lb">Главная</div>
+    </button>
+    <button class="ni" id="n-ctor" onclick="goTo('ctor')">
+      <div class="ni-ic">➕</div><div class="ni-lb">Создать</div>
+    </button>
+    <button class="ni" id="n-queue" onclick="goTo('queue')">
+      <div class="ni-ic" style="position:relative">📋<span class="dot" id="qDot"></span></div>
+      <div class="ni-lb">Очередь</div>
+    </button>
+  </nav>
+</div>
+
+<!-- Plans Modal -->
+<div class="mo" id="plansMo" onclick="closePlansOutside(event)">
+  <div class="ms">
+    <div class="mh"></div>
+    <div class="mt-mo">⭐ Выберите тариф</div>
+    <div class="ms-mo">30 дней · оплата Telegram Stars</div>
+    <div class="po" onclick="buyPlan('free')">
+      <div class="po-nm">🆓 Бесплатно</div>
+      <div class="po-ds">5 историй в месяц · навсегда бесплатно</div>
+      <div class="po-pr"><span class="po-st" style="color:var(--success)">0 Stars</span></div>
+    </div>
+    <div class="po" onclick="buyPlan('start')">
+      <div class="po-nm">🚀 Старт</div>
+      <div class="po-ds">30 историй в месяц</div>
+      <div class="po-pr"><span class="po-st">150</span><span class="po-sl">⭐ Stars</span></div>
+    </div>
+    <div class="po feat" onclick="buyPlan('pro')">
+      <div class="po-nm">⚡ Про</div>
+      <div class="po-ds">Безлимит · приоритетная поддержка</div>
+      <div class="po-pr"><span class="po-st">400</span><span class="po-sl">⭐ Stars</span></div>
+    </div>
+    <div style="border-top:1px solid var(--border);padding-top:14px;margin-top:4px">
+      <div class="fl">Промокод</div>
+      <div class="row">
+        <input type="text" class="fi" id="promoInp" placeholder="PROMO2025" style="flex:1;text-transform:uppercase">
+        <button class="btn btn-g" onclick="applyPromo()">Применить</button>
+      </div>
+    </div>
+    <div style="height:8px"></div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast h" id="toast"></div>
+
+<script>
+// ═══════════════════════════════════════════════════════════
+//  СТОРИМЕЙКЕР Mini App — v1.0
+// ═══════════════════════════════════════════════════════════
+const tg   = window.Telegram?.WebApp;
+let iData  = '';
+let curUser= null;
+let bcs    = [];
+let curTab = 'pending';
+let upFile = null; // uploaded filename on server
+let upType = null; // 'photo' | 'video'
+let curScr = 'home';
+
+// ── BOOT ──────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', boot);
+
+async function boot() {
+  if (tg) {
+    tg.ready(); tg.expand();
+    iData = tg.initData || '';
+    applyTheme(tg.themeParams, tg.colorScheme);
+    tg.onEvent('themeChanged', () => applyTheme(tg.themeParams, tg.colorScheme));
+    tg.BackButton.onClick(() => goTo('home'));
+  }
+  initCtorDefaults();
+  updateClock();
+  setInterval(updateClock, 1000);
+  try {
+    await Promise.all([loadMe(), loadBCs()]);
+    loadQueueStats();
+  } catch { mockData(); }
+  document.getElementById('loading').classList.add('out');
+  setTimeout(() => {
+    document.getElementById('loading').style.display='none';
+    document.getElementById('shell').classList.add('show');
+  }, 420);
+}
+
+// ── THEME ─────────────────────────────────────────────────
+function applyTheme(p={}, scheme='dark') {
+  document.body.classList.toggle('light', scheme==='light');
+  const r = document.documentElement.style;
+  if (p.bg_color)            r.setProperty('--bg', p.bg_color);
+  if (p.secondary_bg_color)  r.setProperty('--surface', p.secondary_bg_color+'99');
+  if (p.text_color)          r.setProperty('--text', p.text_color);
+  if (p.hint_color)         { r.setProperty('--text2', p.hint_color); r.setProperty('--text3', p.hint_color+'88'); }
+  if (p.button_color)        r.setProperty('--accent', p.button_color);
+  if (p.link_color)          r.setProperty('--accent2', p.link_color);
+}
+
+// ── API ───────────────────────────────────────────────────
+async function api(method, path, body=null) {
+  const h = { 'X-Init-Data': iData };
+  const opt = { method, headers: h };
+  if (body) { h['Content-Type']='application/json'; opt.body=JSON.stringify(body); }
+  const r = await fetch(path, opt);
+  if (r.status===204) return null;
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.detail || `HTTP ${r.status}`);
+  return j;
+}
+
+// ── DATA ──────────────────────────────────────────────────
+async function loadMe() {
+  curUser = await api('GET','/api/me');
+  document.getElementById('uName').textContent = curUser.full_name;
+  renderPlan(curUser);
+}
+async function loadBCs() {
+  bcs = await api('GET','/api/connections');
+  renderBC(bcs);
+  fillBcSel();
+}
+async function loadQueueStats() {
+  try {
+    const all = await api('GET','/api/stories?limit=200');
+    const p=all.filter(s=>s.status==='pending').length;
+    const ok=all.filter(s=>s.status==='posted').length;
+    const er=all.filter(s=>s.status==='failed').length;
+    document.getElementById('stPend').textContent=p;
+    document.getElementById('stPost').textContent=ok;
+    document.getElementById('stFail').textContent=er;
+    document.getElementById('qDot').classList.toggle('on',p>0);
+  } catch {}
+}
+
+function renderPlan(u) {
+  const nm = {free:'🆓 Бесплатно',start:'🚀 Старт',pro:'⚡ Про'};
+  const lim = u.stories_limit;
+  document.getElementById('pName').textContent = nm[u.plan]||u.plan;
+  document.getElementById('planBdg').textContent = nm[u.plan]||u.plan;
+  document.getElementById('rNum').textContent = u.stories_used;
+  document.getElementById('rOf').textContent  = lim>0?`/${lim}`:'/ ∞';
+
+  const pd = document.getElementById('pDesc');
+  if (u.plan==='pro') pd.textContent='Безлимит' + (u.plan_expires_at?` · до ${fDate(u.plan_expires_at)}`:'');
+  else pd.textContent=`${u.stories_used} из ${lim} историй использовано`;
+
+  const c=2*Math.PI*35, ratio=lim>0?u.stories_used/lim:0.5;
+  const ring=document.getElementById('ring');
+  ring.style.strokeDashoffset = c*(1-Math.min(ratio,1));
+  ring.style.stroke = ratio>=1?'var(--danger)':ratio>=.8?'var(--warn)':'var(--accent)';
+}
+
+function renderBC(list) {
+  const has = list.some(c=>c.can_post_stories);
+  document.getElementById('bcOn').classList.toggle('hid',!has);
+  document.getElementById('bcOff').classList.toggle('hid',has);
+  if (has) {
+    const bc=list.find(c=>c.can_post_stories);
+    document.getElementById('bcId').textContent=`ID: ${bc.business_connection_id.slice(0,16)}…`;
+  }
+}
+function fillBcSel() {
+  const sel=document.getElementById('bcSel');
+  sel.innerHTML='';
+  const act=bcs.filter(c=>c.can_post_stories);
+  if (!act.length) { sel.innerHTML='<option value="">Нет подключённых аккаунтов</option>'; return; }
+  act.forEach(c=>{
+    const o=document.createElement('option');
+    o.value=c.business_connection_id;
+    o.textContent=`Бизнес: ${c.business_connection_id.slice(0,14)}…`;
+    sel.appendChild(o);
+  });
+}
+function fDate(s){const d=new Date(s);return d.toLocaleDateString('ru-RU',{day:'numeric',month:'long'});}
+async function refreshConn(){
+  try { bcs=await api('GET','/api/connections'); renderBC(bcs); fillBcSel();
+    toast(bcs.some(c=>c.can_post_stories)?'✅ Аккаунт подключён!':'ℹ️ Пока не подключён'); }
+  catch(e){toast('❌ '+e.message);}
+}
+
+// ── MOCK DATA ─────────────────────────────────────────────
+function mockData() {
+  document.getElementById('uName').textContent='Demo User';
+  renderPlan({plan:'start',stories_used:8,stories_limit:30,plan_expires_at:new Date(Date.now()+15*86400000).toISOString()});
+  renderBC([]);
+  document.getElementById('stPend').textContent='3';
+  document.getElementById('stPost').textContent='21';
+  document.getElementById('stFail').textContent='1';
+  bcs=[{business_connection_id:'bc_demo_000001',can_post_stories:true}];
+  renderBC(bcs); fillBcSel();
+}
+
+// ── NAV ───────────────────────────────────────────────────
+function goTo(id) {
+  if (curScr===id) return;
+  const prev=document.getElementById('s-'+curScr);
+  const next=document.getElementById('s-'+id);
+  prev.classList.remove('active'); prev.classList.add('out');
+  setTimeout(()=>{ prev.classList.remove('out'); next.classList.add('active'); },200);
+  curScr=id;
+  document.querySelectorAll('.ni').forEach(n=>n.classList.remove('on'));
+  document.getElementById('n-'+id).classList.add('on');
+  if (id==='queue') loadQueue();
+  if (tg) {
+    tg.BackButton[id==='home'?'hide':'show']();
+    if (id==='ctor') {
+      tg.MainButton.setText('📅 Запланировать Story');
+      tg.MainButton.show();
+      tg.MainButton.onClick(scheduleStory);
+    } else { tg.MainButton.hide(); }
+  }
+}
+
+// ── CONSTRUCTOR ───────────────────────────────────────────
+function initCtorDefaults() {
+  const now=new Date(); now.setHours(now.getHours()+1); now.setSeconds(0,0);
+  const local=new Date(now.getTime()-now.getTimezoneOffset()*60000).toISOString().slice(0,16);
+  const inp=document.getElementById('dtInp');
+  inp.value=local;
+  inp.min=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,16);
+  const tz=Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const off=-new Date().getTimezoneOffset()/60;
+  document.getElementById('tzH').textContent=`Ваш часовой пояс: ${tz} (UTC${off>=0?'+':''}${off})`;
+}
+function updateClock(){
+  document.getElementById('pClock').textContent=
+    new Date().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});
+}
+
+async function onFile(inp) {
+  const f=inp.files[0]; if(!f) return;
+  const url=URL.createObjectURL(f);
+  upType=f.type.startsWith('video/')?'video':'photo';
+  document.getElementById('pnm').style.display='none';
+  if (upType==='video'){
+    document.getElementById('pImg').style.display='none';
+    const v=document.getElementById('pVid'); v.src=url; v.style.display='block';
+  } else {
+    document.getElementById('pVid').style.display='none';
+    const img=document.getElementById('pImg'); img.src=url; img.style.display='block';
+  }
+  document.getElementById('uaPrev').textContent=`✓ ${f.name}`;
+  upFile=null;
+  if (!iData) return; // dev mode: skip upload
+  document.getElementById('ua').classList.add('drag');
+  document.getElementById('uaPrev').textContent='⏳ Загрузка на сервер…';
+  try {
+    const fd=new FormData(); fd.append('file',f);
+    const r=await fetch('/api/stories/upload',{method:'POST',headers:{'X-Init-Data':iData},body:fd});
+    const d=await r.json(); if(!r.ok) throw new Error(d.detail);
+    upFile=d.filename;
+    document.getElementById('uaPrev').textContent=`✅ Загружено (${(d.size/1024/1024).toFixed(1)} МБ)`;
+    toast('✅ Файл загружен');
+  } catch(e){document.getElementById('uaPrev').textContent=`❌ ${e.message}`; toast('❌ '+e.message);}
+  finally{document.getElementById('ua').classList.remove('drag');}
+}
+function onCap(el){document.getElementById('cLen').textContent=el.value.length; const c=document.getElementById('pCap'); c.style.display=el.value?'block':'none'; c.textContent=el.value;}
+function onLnk(el){document.getElementById('pLnk').classList.toggle('on',!!el.value);}
+function onLnkTx(el){document.getElementById('pLnkTx').textContent=el.value||'Перейти';}
+
+async function scheduleStory() {
+  const bcId=document.getElementById('bcSel').value;
+  const caption=document.getElementById('capInp').value;
+  const lnk=document.getElementById('lnkInp').value;
+  const lnkTx=document.getElementById('lnkTxInp').value;
+  const dt=document.getElementById('dtInp').value;
+  const mention=document.getElementById('botCbx').checked;
+  if (!bcId){toast('❌ Выберите бизнес-аккаунт');return;}
+  if (!dt){toast('❌ Укажите дату публикации');return;}
+  if (!upFile&&iData){toast('❌ Загрузите медиафайл');return;}
+  const fd=new FormData();
+  fd.append('business_connection_id',bcId);
+  fd.append('media_type',upType||'photo');
+  fd.append('scheduled_at',new Date(dt).toISOString());
+  if (caption||mention) fd.append('caption',(caption+(mention?'\n@storymaker_bot':'')).trim());
+  if (lnk)   fd.append('link_url',lnk);
+  if (lnkTx) fd.append('link_text',lnkTx);
+  if (upFile) fd.append('local_filename',upFile);
+  try {
+    const btn=document.getElementById('schedBtn');
+    btn.disabled=true; btn.textContent='⏳ Планирование…';
+    if (tg){tg.MainButton.setText('⏳…');tg.MainButton.disable();}
+    const r=await fetch('/api/stories',{method:'POST',headers:{'X-Init-Data':iData},body:fd});
+    const d=await r.json(); if(!r.ok) throw new Error(d.detail);
+    toast('✅ Story запланирована!');
+    tg?.HapticFeedback?.notificationOccurred('success');
+    resetCtor(); goTo('queue');
+    loadQueueStats();
+  } catch(e){toast('❌ '+e.message); tg?.HapticFeedback?.notificationOccurred('error');}
+  finally{
+    const btn=document.getElementById('schedBtn');
+    btn.disabled=false; btn.textContent='📅 Запланировать Story';
+    if(tg){tg.MainButton.setText('📅 Запланировать Story');tg.MainButton.enable();}
+  }
+}
+
+function resetCtor(){
+  ['capInp','lnkInp','lnkTxInp'].forEach(id=>{document.getElementById(id).value='';});
+  document.getElementById('botCbx').checked=false;
+  document.getElementById('cLen').textContent='0';
+  document.getElementById('pCap').style.display='none';
+  document.getElementById('pLnk').classList.remove('on');
+  document.getElementById('pnm').style.display='flex';
+  document.getElementById('pImg').style.display='none';
+  document.getElementById('pVid').style.display='none';
+  document.getElementById('uaPrev').textContent='';
+  document.getElementById('fInp').value='';
+  upFile=null; upType=null;
+  initCtorDefaults();
+}
+
+// ── QUEUE ─────────────────────────────────────────────────
+async function loadQueue(){
+  document.getElementById('sList').innerHTML='<div class="emp"><div class="spinner"></div></div>';
+  try {
+    if (!iData){renderMockQueue();return;}
+    const all=await api('GET','/api/stories?limit=100');
+    const flt=all.filter(s=>curTab==='pending'?['pending','cancelled'].includes(s.status):['posted','failed'].includes(s.status));
+    renderStories(flt);
+  } catch(e){document.getElementById('sList').innerHTML=`<div class="emp"><div class="emp-t">Ошибка</div><div class="emp-d">${e.message}</div></div>`;}
+}
+
+function renderStories(list){
+  if (!list.length){
+    document.getElementById('sList').innerHTML=`<div class="emp">
+      <div class="emp-ic">${curTab==='pending'?'📅':'📸'}</div>
+      <div class="emp-t">${curTab==='pending'?'Нет запланированных':'Нет опубликованных'}</div>
+      <div class="emp-d">${curTab==='pending'?'Создайте первую историю во вкладке «Создать»':'Истории появятся здесь после публикации'}</div>
+    </div>`; return;
+  }
+  document.getElementById('sList').innerHTML=list.map(sCard).join('');
+}
+function sCard(s){
+  const d=new Date(s.scheduled_at);
+  const ds=d.toLocaleDateString('ru-RU',{day:'numeric',month:'short'})+' · '+d.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});
+  const badges={pending:'<span class="bdg bdg-y">⏳ Ожидает</span>',posted:'<span class="bdg bdg-g">✅ Опубликовано</span>',failed:'<span class="bdg bdg-r">❌ Ошибка</span>',cancelled:'<span class="bdg" style="background:var(--surface);color:var(--text3)">🚫 Отменено</span>'};
+  const act=s.status==='pending'?`<button class="btn btn-d btn-sm" onclick="cancelStory(${s.id})">Отменить</button>`:'';
+  return `<div class="sc" id="sc-${s.id}">
+    <div class="sth">${s.media_type==='video'?'🎬':'📸'}</div>
+    <div class="si">
+      <div class="row jb"><div class="st">🕐 ${ds}</div>${badges[s.status]||''}</div>
+      <div class="scap">${s.caption||'Без подписи'}</div>
+      ${s.link_url?`<div style="font-size:11px;color:var(--accent2);margin-top:2px">🔗 ${s.link_url}</div>`:''}
+      ${s.error_text?`<div class="serr">⚠️ ${s.error_text}</div>`:''}
+      <div class="sact">${act}</div>
+    </div></div>`;
+}
+async function cancelStory(id){
+  tg?.HapticFeedback?.impactOccurred('medium');
+  try{await api('DELETE',`/api/stories/${id}`); document.getElementById(`sc-${id}`)?.remove(); toast('🚫 История отменена'); loadQueueStats();}
+  catch(e){toast('❌ '+e.message);}
+}
+function switchTab(t){curTab=t; document.getElementById('tbPend').classList.toggle('on',t==='pending'); document.getElementById('tbPost').classList.toggle('on',t==='posted'); loadQueue();}
+function renderMockQueue(){
+  const n=Date.now();
+  const mock=[
+    {id:1,media_type:'photo',caption:'Акция! Скидка 50% на весь ассортимент 🔥',link_url:'https://shop.ru',scheduled_at:new Date(n+3600000).toISOString(),status:'pending',error_text:null},
+    {id:2,media_type:'video',caption:'Новинки весенней коллекции 🌸',link_url:null,scheduled_at:new Date(n+7200000).toISOString(),status:'pending',error_text:null},
+    {id:3,media_type:'photo',caption:'Утреннее настроение ☕',link_url:null,scheduled_at:new Date(n-86400000).toISOString(),status:'posted',error_text:null},
+  ];
+  renderStories(mock.filter(s=>curTab==='pending'?s.status==='pending':s.status==='posted'));
+}
+
+// ── PLANS MODAL ───────────────────────────────────────────
+function openPlans(){document.getElementById('plansMo').classList.add('on'); tg?.HapticFeedback?.impactOccurred('light');}
+function closePlansOutside(e){if(e.target===document.getElementById('plansMo')) document.getElementById('plansMo').classList.remove('on');}
+async function buyPlan(plan){
+  if(plan==='free'){document.getElementById('plansMo').classList.remove('on'); toast('ℹ️ Уже используете бесплатный тариф'); return;}
+  try{
+    const d=await api('POST','/api/payment/invoice',{plan});
+    document.getElementById('plansMo').classList.remove('on');
+    if(tg&&d.invoice_url){
+      tg.openInvoice(d.invoice_url,st=>{
+        if(st==='paid'){toast('✅ Оплата прошла! Тариф активирован.'); setTimeout(loadMe,2000);}
+        else if(st==='cancelled') toast('ℹ️ Оплата отменена');
+      });
+    } else if(d.invoice_url) window.open(d.invoice_url,'_blank');
+  } catch(e){toast('❌ '+e.message);}
+}
+async function applyPromo(){
+  const code=document.getElementById('promoInp').value.trim();
+  if(!code){toast('❌ Введите промокод');return;}
+  try{const r=await api('POST','/api/payment/promo',{code}); document.getElementById('plansMo').classList.remove('on'); toast(`✅ Промокод применён! Тариф: ${r.plan}`); loadMe();}
+  catch(e){toast('❌ '+e.message);}
+}
+
+// ── TOAST ─────────────────────────────────────────────────
+let _tt=null;
+function toast(msg){
+  const el=document.getElementById('toast');
+  el.textContent=msg; el.classList.remove('h');
+  if(_tt) clearTimeout(_tt);
+  _tt=setTimeout(()=>el.classList.add('h'),2800);
+}
+</script>
+</body>
+</html>

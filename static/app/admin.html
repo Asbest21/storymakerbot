@@ -1,0 +1,755 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
+<title>Сторимейкер · Админ</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<style>
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{
+  --bg:#0d0d14;--s1:rgba(255,255,255,.06);--s2:rgba(255,255,255,.1);
+  --bd:rgba(255,255,255,.09);--tx:#f0f0f5;--tx2:rgba(240,240,245,.55);
+  --tx3:rgba(240,240,245,.28);--ac:#5e81f4;--ac2:#7ee8fa;
+  --ok:#30d158;--wn:#ff9f0a;--er:#ff453a;--pu:#bf5af2;
+  --r:14px;--rs:10px;--nav:60px;--safe:env(safe-area-inset-bottom,0px);
+}
+html,body{height:100%;background:var(--bg);color:var(--tx);
+  font-family:-apple-system,'SF Pro Display','Segoe UI',system-ui,sans-serif;overflow:hidden}
+/* ── LOADER ── */
+#ld{position:fixed;inset:0;background:var(--bg);display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:14px;z-index:999;transition:opacity .4s}
+#ld.out{opacity:0;pointer-events:none}
+.sp{width:32px;height:32px;border:2.5px solid var(--bd);border-top-color:var(--ac);
+  border-radius:50%;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+/* ── SHELL ── */
+#sh{display:flex;flex-direction:column;height:100vh;visibility:hidden}
+#sh.show{visibility:visible}
+/* ── HEADER ── */
+.hdr{padding:14px 16px 10px;display:flex;align-items:center;gap:10px;
+  background:rgba(13,13,20,.85);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+  border-bottom:1px solid var(--bd);flex-shrink:0}
+.hdr-ic{font-size:28px}
+.hdr-ttl{font-size:18px;font-weight:800}
+.hdr-sub{font-size:12px;color:var(--tx2)}
+.hdr-r{margin-left:auto;display:flex;align-items:center;gap:8px}
+.adm-bdg{background:linear-gradient(135deg,var(--ac),var(--pu));color:#fff;
+  font-size:11px;font-weight:800;padding:3px 10px;border-radius:20px}
+/* ── NAV ── */
+.nav{height:var(--nav);padding-bottom:var(--safe);flex-shrink:0;
+  background:rgba(13,13,20,.88);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+  border-top:1px solid var(--bd);display:flex;align-items:flex-start;
+  justify-content:space-around;padding-top:9px}
+.ni{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;
+  cursor:pointer;border:none;background:none;color:var(--tx3);padding:2px 0;transition:color .2s}
+.ni.on{color:var(--ac)}
+.ni-ic{font-size:21px;transition:transform .2s}
+.ni.on .ni-ic{transform:scale(1.14)}
+.ni-lb{font-size:9.5px;font-weight:700;letter-spacing:.04em}
+/* ── SCREENS ── */
+.scrns{flex:1;position:relative;overflow:hidden}
+.scr{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;
+  padding:16px 16px calc(var(--nav) + var(--safe) + 20px);
+  opacity:0;transform:translateX(24px);pointer-events:none;
+  transition:opacity .24s ease,transform .24s ease;-webkit-overflow-scrolling:touch}
+.scr.active{opacity:1;transform:none;pointer-events:auto}
+.scr.out{opacity:0;transform:translateX(-24px);pointer-events:none}
+/* ── SHARED ── */
+.ttl{font-size:22px;font-weight:800;margin-bottom:4px}
+.sub{font-size:13px;color:var(--tx2);margin-bottom:16px}
+.card{background:var(--s1);border:1px solid var(--bd);border-radius:var(--r);padding:16px;
+  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.sect{margin-bottom:20px}
+.sect-h{font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.09em;
+  color:var(--tx3);margin-bottom:10px}
+.row{display:flex;gap:8px;align-items:center}
+.jb{justify-content:space-between}
+.mt8{margin-top:8px}.mt12{margin-top:12px}.mt16{margin-top:16px}
+.hid{display:none!important}
+/* ── STAT CARDS ── */
+.scg{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sc{background:var(--s1);border:1px solid var(--bd);border-radius:var(--r);
+  padding:14px;position:relative;overflow:hidden}
+.sc::before{content:'';position:absolute;inset:0;opacity:.06;border-radius:var(--r)}
+.sc.ok::before{background:var(--ok)} .sc.wn::before{background:var(--wn)}
+.sc.er::before{background:var(--er)} .sc.pu::before{background:var(--pu)}
+.sc.ac::before{background:var(--ac)}
+.sc-ic{font-size:26px;margin-bottom:6px}
+.sc-v{font-size:26px;font-weight:800;line-height:1}
+.sc-l{font-size:12px;color:var(--tx2);margin-top:4px}
+.sc-d{font-size:11px;color:var(--tx3);margin-top:2px}
+/* ── PLAN BREAKDOWN ── */
+.pb{display:flex;flex-direction:column;gap:8px}
+.pbr{display:flex;align-items:center;gap:10px}
+.pbr-l{font-size:13px;width:90px;flex-shrink:0}
+.pbr-b{flex:1;height:7px;background:var(--s2);border-radius:4px;overflow:hidden}
+.pbr-f{height:100%;border-radius:4px;transition:width 1s ease}
+.pbr-v{font-size:13px;font-weight:700;width:30px;text-align:right}
+/* ── TABLE ── */
+.tbl-w{overflow-x:auto;border-radius:var(--r);border:1px solid var(--bd)}
+table{width:100%;border-collapse:collapse;min-width:520px}
+th{background:rgba(255,255,255,.04);font-size:11px;font-weight:700;text-transform:uppercase;
+  letter-spacing:.07em;color:var(--tx3);padding:9px 12px;text-align:left;white-space:nowrap}
+td{padding:9px 12px;font-size:13px;border-top:1px solid var(--bd);vertical-align:middle}
+tr:hover td{background:rgba(255,255,255,.03)}
+.tc{text-align:center}
+/* ── BADGES ── */
+.bdg{display:inline-flex;align-items:center;gap:3px;padding:2px 9px;
+  border-radius:20px;font-size:11px;font-weight:800;white-space:nowrap}
+.bg{background:rgba(48,209,88,.14);color:var(--ok)}
+.by{background:rgba(255,159,10,.14);color:var(--wn)}
+.br{background:rgba(255,69,58,.14);color:var(--er)}
+.bb{background:rgba(94,129,244,.14);color:var(--ac)}
+.bp{background:rgba(191,90,242,.14);color:var(--pu)}
+.bn{background:var(--s2);color:var(--tx3)}
+/* ── BUTTONS ── */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;
+  padding:9px 16px;border-radius:var(--rs);border:none;font-size:13px;font-weight:700;
+  cursor:pointer;transition:all .18s;outline:none;font-family:inherit;white-space:nowrap}
+.btn:active{transform:scale(.95)}
+.btn-p{background:var(--ac);color:#fff}
+.btn-p:hover{filter:brightness(1.1)}
+.btn-g{background:var(--s2);color:var(--tx);border:1px solid var(--bd)}
+.btn-g:hover{background:rgba(255,255,255,.14)}
+.btn-d{background:rgba(255,69,58,.12);color:var(--er);border:1px solid rgba(255,69,58,.2)}
+.btn-ok{background:rgba(48,209,88,.12);color:var(--ok);border:1px solid rgba(48,209,88,.2)}
+.btn-sm{padding:5px 11px;font-size:12px}
+.btn-bl{width:100%}
+/* ── FORM ── */
+.fg{margin-bottom:12px}
+.fl{font-size:12.5px;font-weight:700;color:var(--tx2);margin-bottom:6px;
+  display:flex;align-items:center;justify-content:space-between}
+.fi,.fta,.fsel{width:100%;background:var(--s2);border:1px solid var(--bd);
+  border-radius:var(--rs);padding:11px 13px;color:var(--tx);font-size:14px;
+  font-family:inherit;outline:none;transition:border-color .2s;-webkit-appearance:none}
+.fi:focus,.fta:focus,.fsel:focus{border-color:var(--ac)}
+.fta{resize:vertical;min-height:100px;line-height:1.5}
+.fh{font-size:11.5px;color:var(--tx3);margin-top:4px}
+select.fsel{cursor:pointer}
+/* ── SEARCH ── */
+.sch-w{position:relative;margin-bottom:12px}
+.sch-ic{position:absolute;left:12px;top:50%;transform:translateY(-50%);font-size:15px;pointer-events:none}
+.sch-inp{width:100%;background:var(--s2);border:1px solid var(--bd);border-radius:var(--rs);
+  padding:11px 13px 11px 36px;color:var(--tx);font-size:14px;font-family:inherit;outline:none;
+  transition:border-color .2s}
+.sch-inp:focus{border-color:var(--ac)}
+/* ── USER DETAIL ── */
+.ud{display:flex;flex-direction:column;gap:6px}
+.ud-row{display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--bd)}
+.ud-row:last-child{border-bottom:none}
+.ud-l{font-size:13px;color:var(--tx2)}
+.ud-v{font-size:13px;font-weight:700;text-align:right}
+/* ── BROADCAST PREVIEW ── */
+.prev-box{background:rgba(0,0,0,.35);border:1px solid var(--bd);border-radius:var(--rs);
+  padding:14px;min-height:80px;font-size:14px;line-height:1.6;word-break:break-word}
+.prev-box b{color:var(--tx)}
+.prev-box a{color:var(--ac)}
+.prev-box code{background:var(--s2);border-radius:4px;padding:1px 5px;font-size:12px}
+.prev-box i{color:var(--tx2)}
+/* ── CHART WRAP ── */
+.ch-w{position:relative;height:160px;width:100%}
+/* ── TOAST ── */
+.toast{position:fixed;top:80px;left:50%;transform:translateX(-50%);
+  background:rgba(20,20,30,.96);backdrop-filter:blur(16px);color:#fff;
+  padding:9px 20px;border-radius:20px;font-size:13px;font-weight:600;
+  white-space:nowrap;transition:opacity .3s,transform .3s;z-index:999;
+  border:1px solid rgba(255,255,255,.1)}
+.toast.h{opacity:0;transform:translateX(-50%) translateY(-6px);pointer-events:none}
+/* ── MODAL ── */
+.mo{position:fixed;inset:0;background:rgba(0,0,0,.62);backdrop-filter:blur(10px);
+  -webkit-backdrop-filter:blur(10px);z-index:200;display:none;align-items:flex-end}
+.mo.on{display:flex;animation:mfin .2s ease}
+@keyframes mfin{from{opacity:0}to{opacity:1}}
+.ms{width:100%;background:var(--bg);border-radius:22px 22px 0 0;
+  padding:6px 18px calc(18px + var(--safe));animation:msup .28s cubic-bezier(.34,1.56,.64,1)}
+@keyframes msup{from{transform:translateY(100%)}to{transform:translateY(0)}}
+.mh{width:38px;height:4px;background:var(--bd);border-radius:2px;margin:8px auto 14px}
+.mt-mo{font-size:19px;font-weight:800;margin-bottom:12px}
+/* ── ERR TEXT ── */
+.et{font-size:11px;color:var(--er);margin-top:3px;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+/* ── EMPTY ── */
+.emp{display:flex;flex-direction:column;align-items:center;
+  justify-content:center;padding:40px 20px;gap:8px;text-align:center}
+.emp-ic{font-size:40px}
+.emp-t{font-size:17px;font-weight:700}
+.emp-d{font-size:13px;color:var(--tx2)}
+/* ── SCROLL ── */
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--bd);border-radius:4px}
+</style>
+</head>
+<body>
+
+<div id="ld">
+  <div style="font-size:48px;animation:spin 0s">🛡️</div>
+  <div style="font-size:18px;font-weight:800">Сторимейкер · Админ</div>
+  <div style="font-size:13px;color:var(--tx2)">Проверка прав доступа…</div>
+  <div class="sp"></div>
+</div>
+
+<div id="sh">
+  <div class="hdr">
+    <div class="hdr-ic">🛡️</div>
+    <div><div class="hdr-ttl">Сторимейкер</div>
+      <div class="hdr-sub" id="hdrSub">Admin Panel</div></div>
+    <div class="hdr-r">
+      <span class="adm-bdg">ADMIN</span>
+      <button class="btn btn-g btn-sm" onclick="refreshAll()">↻</button>
+    </div>
+  </div>
+
+  <div class="scrns">
+
+    <!-- ═══ DASH ═══ -->
+    <div id="s-dash" class="scr active">
+      <div class="ttl">📊 Дашборд</div>
+      <div class="sub" id="lastUpd">Загрузка данных…</div>
+
+      <!-- Stat cards -->
+      <div class="sect">
+        <div class="sect-h">Пользователи</div>
+        <div class="scg">
+          <div class="sc ac"><div class="sc-ic">👥</div>
+            <div class="sc-v" id="dTotal">—</div>
+            <div class="sc-l">Всего пользователей</div></div>
+          <div class="sc ok"><div class="sc-ic">🏢</div>
+            <div class="sc-v" id="dBC">—</div>
+            <div class="sc-l">Активных бизнес-акк.</div></div>
+          <div class="sc wn"><div class="sc-ic">🚀</div>
+            <div class="sc-v" id="dStart">—</div>
+            <div class="sc-l">Тариф Старт</div></div>
+          <div class="sc pu"><div class="sc-ic">⚡</div>
+            <div class="sc-v" id="dPro">—</div>
+            <div class="sc-l">Тариф Про</div></div>
+        </div>
+      </div>
+
+      <!-- Stars -->
+      <div class="sect">
+        <div class="sect-h">Доход в Stars ⭐</div>
+        <div class="scg">
+          <div class="sc wn"><div class="sc-ic">⭐</div>
+            <div class="sc-v" id="dSAll">—</div>
+            <div class="sc-l">За всё время</div></div>
+          <div class="sc ok"><div class="sc-ic">📈</div>
+            <div class="sc-v" id="dPays">—</div>
+            <div class="sc-l">Платежей всего</div></div>
+        </div>
+      </div>
+
+      <!-- Stories -->
+      <div class="sect">
+        <div class="sect-h">Истории</div>
+        <div class="scg">
+          <div class="sc ac"><div class="sc-ic">⏳</div>
+            <div class="sc-v" id="dPend">—</div>
+            <div class="sc-l">В очереди</div></div>
+          <div class="sc ok"><div class="sc-ic">✅</div>
+            <div class="sc-v" id="dPosted">—</div>
+            <div class="sc-l">Опубликовано</div></div>
+          <div class="sc er"><div class="sc-ic">❌</div>
+            <div class="sc-v" id="dFailed">—</div>
+            <div class="sc-l">Ошибок</div></div>
+          <div class="sc bn" style="border-color:var(--bd)"><div class="sc-ic">🚫</div>
+            <div class="sc-v" id="dCancel">—</div>
+            <div class="sc-l">Отменено</div></div>
+        </div>
+      </div>
+
+      <!-- Plan breakdown chart -->
+      <div class="sect">
+        <div class="sect-h">Распределение по тарифам</div>
+        <div class="card">
+          <div class="ch-w"><canvas id="planChart"></canvas></div>
+        </div>
+      </div>
+
+      <!-- Stories chart -->
+      <div class="sect">
+        <div class="sect-h">Статусы историй</div>
+        <div class="card">
+          <div class="ch-w"><canvas id="stChart"></canvas></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══ USERS ═══ -->
+    <div id="s-users" class="scr">
+      <div class="ttl">👥 Пользователи</div>
+      <div class="sub">Поиск, просмотр, управление тарифами</div>
+
+      <div class="sch-w">
+        <span class="sch-ic">🔍</span>
+        <input class="sch-inp" id="usrQ" placeholder="@username или Telegram ID" oninput="searchUsers()">
+      </div>
+
+      <div class="row" style="gap:6px;margin-bottom:12px;flex-wrap:wrap">
+        <button class="btn btn-g btn-sm" onclick="filterUsers('')">Все</button>
+        <button class="btn btn-g btn-sm" onclick="filterUsers('free')">🆓 Free</button>
+        <button class="btn btn-g btn-sm" onclick="filterUsers('start')">🚀 Старт</button>
+        <button class="btn btn-g btn-sm" onclick="filterUsers('pro')">⚡ Про</button>
+      </div>
+
+      <div class="tbl-w">
+        <table>
+          <thead>
+            <tr><th>Пользователь</th><th>Тариф</th><th>Историй</th><th>Аккаунт</th><th>Действия</th></tr>
+          </thead>
+          <tbody id="usrTb">
+            <tr><td colspan="5" class="tc"><div class="emp"><div class="sp"></div></div></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ═══ LOG ═══ -->
+    <div id="s-log" class="scr">
+      <div class="ttl">📋 Лог историй</div>
+      <div class="sub">Последние публикации и ошибки</div>
+
+      <div class="row" style="gap:6px;margin-bottom:12px;flex-wrap:wrap">
+        <button class="btn btn-g btn-sm on" id="lf-all"    onclick="filterLog('')">Все</button>
+        <button class="btn btn-g btn-sm"    id="lf-pend"   onclick="filterLog('pending')">⏳ Очередь</button>
+        <button class="btn btn-g btn-sm"    id="lf-post"   onclick="filterLog('posted')">✅ Успех</button>
+        <button class="btn btn-g btn-sm"    id="lf-fail"   onclick="filterLog('failed')">❌ Ошибки</button>
+      </div>
+
+      <div class="tbl-w">
+        <table>
+          <thead>
+            <tr><th>ID</th><th>Пользователь</th><th>Тип</th><th>Время</th><th>Статус</th><th>Ошибка / Действие</th></tr>
+          </thead>
+          <tbody id="logTb">
+            <tr><td colspan="6" class="tc"><div class="emp"><div class="sp"></div></div></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ═══ BROADCAST ═══ -->
+    <div id="s-bc" class="scr">
+      <div class="ttl">📣 Рассылка</div>
+      <div class="sub">Отправить сообщение всем пользователям бота</div>
+
+      <div class="sect">
+        <div class="sect-h">Настройки рассылки</div>
+        <div class="card">
+          <div class="fg">
+            <div class="fl">Аудитория</div>
+            <select class="fsel" id="bcAud">
+              <option value="all">👥 Все пользователи</option>
+              <option value="free">🆓 Бесплатный тариф</option>
+              <option value="start">🚀 Тариф Старт</option>
+              <option value="pro">⚡ Тариф Про</option>
+            </select>
+            <div class="fh">Telegram не позволяет отправить сообщение, если пользователь не запускал бота</div>
+          </div>
+          <div class="fg">
+            <div class="fl">Текст сообщения <span style="font-weight:400;color:var(--tx3)">HTML-разметка</span></div>
+            <textarea class="fta" id="bcTxt" placeholder="Текст рассылки…&#10;Поддерживается &lt;b&gt;жирный&lt;/b&gt;, &lt;i&gt;курсив&lt;/i&gt;, &lt;a href=&quot;URL&quot;&gt;ссылка&lt;/a&gt;, &lt;code&gt;код&lt;/code&gt;"
+              oninput="updatePreview()" style="min-height:140px"></textarea>
+            <div class="fh">Поддерживается HTML: &lt;b&gt; &lt;i&gt; &lt;a href=""&gt; &lt;code&gt; &lt;pre&gt;</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="sect">
+        <div class="sect-h">Предпросмотр</div>
+        <div class="card">
+          <div style="font-size:11px;color:var(--tx3);margin-bottom:6px">Как увидит пользователь:</div>
+          <div class="prev-box" id="bcPrev">Введите текст выше…</div>
+        </div>
+      </div>
+
+      <div class="sect">
+        <div class="sect-h">Быстрые шаблоны</div>
+        <div class="card" style="display:flex;flex-direction:column;gap:8px">
+          <button class="btn btn-g" style="text-align:left;justify-content:flex-start" onclick="setTpl('update')">
+            🆕 Обновление сервиса
+          </button>
+          <button class="btn btn-g" style="text-align:left;justify-content:flex-start" onclick="setTpl('promo')">
+            🎁 Промо-акция
+          </button>
+          <button class="btn btn-g" style="text-align:left;justify-content:flex-start" onclick="setTpl('limit')">
+            ⚠️ Уведомление об ограничениях
+          </button>
+        </div>
+      </div>
+
+      <button class="btn btn-p btn-bl mt8" id="bcBtn" onclick="sendBroadcast()">
+        📣 Отправить рассылку
+      </button>
+      <div style="font-size:12px;color:var(--tx3);margin-top:8px;text-align:center" id="bcInfo"></div>
+      <div style="height:20px"></div>
+    </div>
+  </div>
+
+  <nav class="nav">
+    <button class="ni on" id="n-dash"  onclick="goTo('dash')">
+      <div class="ni-ic">📊</div><div class="ni-lb">Дашборд</div></button>
+    <button class="ni" id="n-users" onclick="goTo('users')">
+      <div class="ni-ic">👥</div><div class="ni-lb">Юзеры</div></button>
+    <button class="ni" id="n-log"   onclick="goTo('log')">
+      <div class="ni-ic">📋</div><div class="ni-lb">Лог</div></button>
+    <button class="ni" id="n-bc"    onclick="goTo('bc')">
+      <div class="ni-ic">📣</div><div class="ni-lb">Рассылка</div></button>
+  </nav>
+</div>
+
+<!-- User Actions Modal -->
+<div class="mo" id="usrMo" onclick="closeMoOut(event,'usrMo')">
+  <div class="ms">
+    <div class="mh"></div>
+    <div class="mt-mo" id="umTtl">Пользователь</div>
+    <div class="ud" id="umInfo"></div>
+    <div style="margin-top:16px;display:flex;flex-direction:column;gap:8px">
+      <div class="row" style="gap:8px;flex-wrap:wrap">
+        <button class="btn btn-ok" onclick="givePlan('pro')" style="flex:1">⚡ Выдать Про</button>
+        <button class="btn btn-g"  onclick="givePlan('start')" style="flex:1">🚀 Выдать Старт</button>
+      </div>
+      <button class="btn btn-g btn-bl" onclick="givePlan('free')">🆓 Сбросить до Free</button>
+    </div>
+    <div style="height:6px"></div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast h" id="toast"></div>
+
+<script>
+// ═══════════════════════════════════════════════════════════
+//  СТОРИМЕЙКЕР — ADMIN PANEL v1.0
+// ═══════════════════════════════════════════════════════════
+const tg   = window.Telegram?.WebApp;
+let iData  = '';
+let curScr = 'dash';
+let allUsers = [];
+let usrFilter = '';
+let logFilter = '';
+let selUid = null;
+let planChart = null, stChart = null;
+
+const PLAN_NM = {free:'🆓 Free',start:'🚀 Старт',pro:'⚡ Про'};
+const ST_NM   = {pending:'⏳ Очередь',posted:'✅ Успех',failed:'❌ Ошибка',cancelled:'🚫 Отменено'};
+const ST_CL   = {pending:'by',posted:'bg',failed:'br',cancelled:'bn'};
+
+// ── BOOT ──────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', boot);
+
+async function boot() {
+  if (tg) {
+    tg.ready(); tg.expand();
+    iData = tg.initData || '';
+    document.body.style.background = tg.themeParams?.bg_color || '';
+  }
+  try {
+    await loadDash();
+    loadUsers('');
+    loadLog('');
+  } catch(e) {
+    if (e.message.includes('403')||e.message.includes('Admin')) {
+      showError('⛔ Доступ запрещён. Вы не являетесь администратором.');
+      return;
+    }
+    mockBoot();
+  }
+  fadeIn();
+}
+
+function fadeIn() {
+  document.getElementById('ld').classList.add('out');
+  setTimeout(()=>{
+    document.getElementById('ld').style.display='none';
+    document.getElementById('sh').classList.add('show');
+  }, 420);
+}
+
+function showError(msg) {
+  document.getElementById('ld').innerHTML = `
+    <div style="font-size:48px">⛔</div>
+    <div style="font-size:18px;font-weight:800;text-align:center">${msg}</div>`;
+}
+
+// ── API ───────────────────────────────────────────────────
+async function api(method, path, body=null) {
+  const h = { 'X-Init-Data': iData };
+  const opt = { method, headers: h };
+  if (body) { h['Content-Type']='application/json'; opt.body=JSON.stringify(body); }
+  const r = await fetch(path, opt);
+  if (r.status===204) return null;
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.detail || `HTTP ${r.status}`);
+  return j;
+}
+
+// ── DASH ──────────────────────────────────────────────────
+async function loadDash() {
+  const d = await api('GET','/api/admin/stats');
+  applyStats(d);
+  document.getElementById('lastUpd').textContent = 'Обновлено: ' + new Date().toLocaleTimeString('ru-RU');
+}
+
+function applyStats(d) {
+  const u=d.users, s=d.stories;
+  set('dTotal',u.total);
+  set('dBC',   d.active_connections ?? '—');
+  set('dStart',u.start ?? 0);
+  set('dPro',  u.pro ?? 0);
+  set('dSAll', d.stars_earned);
+  set('dPays', d.payments_count ?? '—');
+  set('dPend',   s.pending);
+  set('dPosted', s.posted);
+  set('dFailed', s.failed);
+  set('dCancel', s.cancelled ?? 0);
+
+  buildPlanChart(u.free??0, u.start??0, u.pro??0);
+  buildStChart(s.pending, s.posted, s.failed, s.cancelled??0);
+}
+
+function set(id,v){const el=document.getElementById(id);if(el)el.textContent=v??'—';}
+
+function buildPlanChart(fr,st,pr) {
+  const ctx=document.getElementById('planChart').getContext('2d');
+  if (planChart) planChart.destroy();
+  planChart = new Chart(ctx,{
+    type:'doughnut',
+    data:{
+      labels:['🆓 Free','🚀 Старт','⚡ Про'],
+      datasets:[{data:[fr,st,pr],
+        backgroundColor:['rgba(255,255,255,.12)','rgba(255,159,10,.7)','rgba(191,90,242,.7)'],
+        borderColor:['rgba(255,255,255,.18)','rgba(255,159,10,.9)','rgba(191,90,242,.9)'],
+        borderWidth:1.5,hoverOffset:6}]},
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{position:'right',labels:{color:'rgba(240,240,245,.7)',font:{size:12},padding:14}},
+        tooltip:{callbacks:{label:c=>`${c.label}: ${c.raw} чел.`}}},
+      cutout:'62%'}
+  });
+}
+
+function buildStChart(pend,post,fail,canc) {
+  const ctx=document.getElementById('stChart').getContext('2d');
+  if (stChart) stChart.destroy();
+  stChart = new Chart(ctx,{
+    type:'bar',
+    data:{
+      labels:['В очереди','Опубликовано','Ошибок','Отменено'],
+      datasets:[{data:[pend,post,fail,canc],
+        backgroundColor:['rgba(94,129,244,.7)','rgba(48,209,88,.7)','rgba(255,69,58,.7)','rgba(255,255,255,.12)'],
+        borderColor:['rgba(94,129,244,1)','rgba(48,209,88,1)','rgba(255,69,58,1)','rgba(255,255,255,.2)'],
+        borderWidth:1.5,borderRadius:6}]},
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false},
+        tooltip:{callbacks:{label:c=>`${c.raw} историй`}}},
+      scales:{
+        x:{grid:{color:'rgba(255,255,255,.05)'},ticks:{color:'rgba(240,240,245,.55)',font:{size:11}}},
+        y:{grid:{color:'rgba(255,255,255,.05)'},ticks:{color:'rgba(240,240,245,.55)',font:{size:11}},beginAtZero:true}
+      }}
+  });
+}
+
+// ── USERS ─────────────────────────────────────────────────
+async function loadUsers(plan='') {
+  document.getElementById('usrTb').innerHTML = loadRow(5);
+  try {
+    const url=plan?`/api/admin/users?limit=100&plan=${plan}`:'/api/admin/users?limit=100';
+    allUsers = await api('GET', url);
+    renderUsers(allUsers);
+  } catch(e) {
+    if (!iData) { mockUsers(); return; }
+    document.getElementById('usrTb').innerHTML=errRow(5,e.message);
+  }
+}
+function filterUsers(plan){usrFilter=plan;loadUsers(plan);}
+function searchUsers(){
+  const q=document.getElementById('usrQ').value.toLowerCase().trim();
+  const flt=q?allUsers.filter(u=>(u.username||'').toLowerCase().includes(q)||String(u.id).includes(q)):allUsers;
+  renderUsers(flt);
+}
+function renderUsers(list){
+  if(!list.length){document.getElementById('usrTb').innerHTML=`<tr><td colspan="5">${empCell('👤','Пользователи не найдены','Попробуйте изменить фильтр')}</td></tr>`;return;}
+  document.getElementById('usrTb').innerHTML=list.map(u=>`
+    <tr onclick="openUser(${u.id})" style="cursor:pointer">
+      <td>
+        <div style="font-weight:700;font-size:13px">${esc(u.full_name)}</div>
+        <div style="font-size:11px;color:var(--tx3)">${u.username?'@'+u.username:'ID: '+u.id}</div>
+      </td>
+      <td><span class="bdg ${u.plan==='pro'?'bp':u.plan==='start'?'by':'bn'}">${PLAN_NM[u.plan]||u.plan}</span></td>
+      <td style="font-weight:700">${u.stories_used}</td>
+      <td><span class="bdg ${u.has_bc?'bg':'br'}">${u.has_bc?'✓ Есть':'✗ Нет'}</span></td>
+      <td><button class="btn btn-g btn-sm" onclick="event.stopPropagation();openUser(${u.id})">⋯</button></td>
+    </tr>`).join('');
+}
+
+function openUser(id) {
+  const u=allUsers.find(x=>x.id===id); if(!u) return;
+  selUid=id;
+  document.getElementById('umTtl').textContent = u.full_name;
+  const lim={free:5,start:30,pro:'∞'}[u.plan]||'—';
+  document.getElementById('umInfo').innerHTML=`
+    <div class="ud-row"><div class="ud-l">Telegram ID</div><div class="ud-v"><code style="font-size:12px;color:var(--ac)">${u.id}</code></div></div>
+    <div class="ud-row"><div class="ud-l">Username</div><div class="ud-v">${u.username?'@'+u.username:'—'}</div></div>
+    <div class="ud-row"><div class="ud-l">Текущий тариф</div><div class="ud-v">${PLAN_NM[u.plan]||u.plan}</div></div>
+    <div class="ud-row"><div class="ud-l">Историй использовано</div><div class="ud-v">${u.stories_used} / ${lim}</div></div>
+    <div class="ud-row"><div class="ud-l">Истекает</div><div class="ud-v">${u.plan_expires_at?fDate(u.plan_expires_at):'—'}</div></div>
+    <div class="ud-row"><div class="ud-l">Регистрация</div><div class="ud-v">${fDate(u.created_at)}</div></div>`;
+  document.getElementById('usrMo').classList.add('on');
+}
+
+async function givePlan(plan) {
+  if (!selUid) return;
+  try {
+    await api('POST',`/api/admin/users/${selUid}/plan`,{plan,days:30});
+    toast(`✅ Тариф ${PLAN_NM[plan]} выдан`);
+    document.getElementById('usrMo').classList.remove('on');
+    loadUsers(usrFilter);
+  } catch(e){toast('❌ '+e.message);}
+}
+
+// ── LOG ───────────────────────────────────────────────────
+async function loadLog(status='') {
+  document.getElementById('logTb').innerHTML=loadRow(6);
+  try {
+    const url=status?`/api/admin/stories?status_filter=${status}&limit=80`:'/api/admin/stories?limit=80';
+    const rows=await api('GET',url);
+    renderLog(rows);
+  } catch(e){
+    if(!iData){mockLog();return;}
+    document.getElementById('logTb').innerHTML=errRow(6,e.message);
+  }
+}
+function filterLog(st){
+  logFilter=st;
+  document.querySelectorAll('[id^="lf-"]').forEach(b=>b.classList.remove('on','btn-p'));
+  const btn=document.getElementById('lf-'+(st||'all'));
+  if(btn)btn.classList.add('on');
+  loadLog(st);
+}
+function renderLog(list){
+  if(!list.length){document.getElementById('logTb').innerHTML=`<tr><td colspan="6">${empCell('📋','Записей нет','Попробуйте изменить фильтр')}</td></tr>`;return;}
+  document.getElementById('logTb').innerHTML=list.map(s=>{
+    const dt=new Date(s.scheduled_at);
+    const ds=dt.toLocaleDateString('ru-RU',{day:'numeric',month:'short'})+' '+dt.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});
+    const retry=s.status==='failed'?`<button class="btn btn-ok btn-sm" onclick="retryStory(${s.id})">↻ Повтор</button>`:'';
+    return `<tr>
+      <td style="color:var(--tx3)">${s.id}</td>
+      <td style="font-size:12px">ID ${s.user_id}</td>
+      <td><span class="bdg ${s.media_type==='video'?'bb':'bn'}">${s.media_type==='video'?'🎬':'📸'}</span></td>
+      <td style="font-size:12px;white-space:nowrap">${ds}</td>
+      <td><span class="bdg ${ST_CL[s.status]||'bn'}">${ST_NM[s.status]||s.status}</span></td>
+      <td>${s.error_text?`<div class="et">${esc(s.error_text)}</div>${retry}`:retry||'—'}</td>
+    </tr>`;
+  }).join('');
+}
+
+async function retryStory(id){
+  toast('⏳ Повторная постановка в очередь…');
+  try{
+    await api('POST',`/api/admin/stories/${id}/retry`,{});
+    toast('✅ История снова в очереди'); loadLog(logFilter);
+  } catch(e){toast('❌ '+e.message);}
+}
+
+// ── BROADCAST ─────────────────────────────────────────────
+function updatePreview(){
+  const raw=document.getElementById('bcTxt').value;
+  document.getElementById('bcPrev').innerHTML=raw||'<span style="color:var(--tx3)">Введите текст выше…</span>';
+}
+
+const TPLS = {
+  update:`🆕 <b>Обновление Сторимейкера!</b>\n\nМы добавили новые возможности:\n• Поддержка видео-историй до 60 секунд\n• Улучшенный конструктор ссылок\n• Уведомления об ошибках публикации\n\nОткройте приложение и попробуйте! 🚀`,
+  promo:`🎁 <b>Только сегодня — скидка 30%!</b>\n\nИспользуйте промокод: <code>STORYSPRING</code>\n\nАктивируйте тариф <b>Старт</b> или <b>Про</b> за меньшую цену.\n\n⏰ Акция действует до 23:59`,
+  limit:`⚠️ <b>Важное уведомление</b>\n\nВаш бесплатный лимит в 5 историй заканчивается. Перейдите на тариф <b>Старт</b> (150 ⭐ Stars / месяц), чтобы планировать до 30 историй.\n\nОткройте бота и выберите «Сменить тариф».`,
+};
+function setTpl(k){document.getElementById('bcTxt').value=TPLS[k]||'';updatePreview();}
+
+async function sendBroadcast(){
+  const txt=document.getElementById('bcTxt').value.trim();
+  const aud=document.getElementById('bcAud').value;
+  if(!txt){toast('❌ Введите текст сообщения');return;}
+  const btn=document.getElementById('bcBtn');
+  btn.disabled=true; btn.textContent='⏳ Рассылка…';
+  try{
+    const r=await api('POST','/api/admin/broadcast',{text:txt,audience:aud});
+    toast(`✅ Отправлено: ${r.sent}, ошибок: ${r.failed}`);
+    document.getElementById('bcInfo').textContent=`Последняя рассылка: ${new Date().toLocaleTimeString('ru-RU')} · отправлено ${r.sent}`;
+    document.getElementById('bcTxt').value=''; updatePreview();
+  } catch(e){toast('❌ '+e.message);}
+  finally{btn.disabled=false; btn.textContent='📣 Отправить рассылку';}
+}
+
+// ── NAV ───────────────────────────────────────────────────
+function goTo(id) {
+  if(curScr===id) return;
+  const prev=document.getElementById('s-'+curScr);
+  const next=document.getElementById('s-'+id);
+  prev.classList.remove('active'); prev.classList.add('out');
+  setTimeout(()=>{prev.classList.remove('out'); next.classList.add('active');},200);
+  curScr=id;
+  document.querySelectorAll('.ni').forEach(n=>n.classList.remove('on'));
+  document.getElementById('n-'+id).classList.add('on');
+  if(id==='users') loadUsers(usrFilter);
+  if(id==='log')   loadLog(logFilter);
+}
+
+function refreshAll(){loadDash();if(curScr==='users')loadUsers(usrFilter);if(curScr==='log')loadLog(logFilter);}
+
+// ── HELPERS ───────────────────────────────────────────────
+function esc(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function fDate(s){const d=new Date(s);return d.toLocaleDateString('ru-RU',{day:'numeric',month:'short',year:'2-digit'});}
+function loadRow(n){return `<tr><td colspan="${n}" class="tc"><div class="emp"><div class="sp"></div></div></td></tr>`;}
+function errRow(n,m){return `<tr><td colspan="${n}" class="tc" style="color:var(--er)">❌ ${esc(m)}</td></tr>`;}
+function empCell(ic,t,d){return `<div class="emp"><div class="emp-ic">${ic}</div><div class="emp-t">${t}</div><div class="emp-d">${d}</div></div>`;}
+function closeMoOut(e,id){if(e.target===document.getElementById(id))document.getElementById(id).classList.remove('on');}
+
+let _tt=null;
+function toast(msg){
+  const el=document.getElementById('toast');
+  el.textContent=msg; el.classList.remove('h');
+  if(_tt) clearTimeout(_tt);
+  _tt=setTimeout(()=>el.classList.add('h'),2800);
+}
+
+// ── MOCK DATA ─────────────────────────────────────────────
+function mockBoot(){
+  const mockStats={
+    users:{total:247,free:190,start:42,pro:15},
+    stars_earned:9050,payments_count:57,
+    active_connections:89,
+    stories:{pending:14,posted:632,failed:8,cancelled:21}
+  };
+  applyStats(mockStats);
+  document.getElementById('lastUpd').textContent='🔧 Демо-режим · обновлено: '+new Date().toLocaleTimeString('ru-RU');
+  document.getElementById('hdrSub').textContent='Demo Mode — подключите реальный бэкенд';
+  mockUsers(); mockLog(); fadeIn();
+}
+
+function mockUsers(){
+  allUsers=[
+    {id:111222333,username:'ivan_business',full_name:'Иван Петров',plan:'pro',stories_used:28,plan_expires_at:new Date(Date.now()+20*864e5).toISOString(),has_bc:true,created_at:new Date(Date.now()-30*864e5).toISOString()},
+    {id:444555666,username:'shop_flowers',full_name:'Цветочный магазин',plan:'start',stories_used:12,plan_expires_at:new Date(Date.now()+10*864e5).toISOString(),has_bc:true,created_at:new Date(Date.now()-15*864e5).toISOString()},
+    {id:777888999,username:null,full_name:'Анна Соколова',plan:'free',stories_used:3,plan_expires_at:null,has_bc:false,created_at:new Date(Date.now()-5*864e5).toISOString()},
+    {id:101112131,username:'cafe_vkusno',full_name:'Кафе Вкусно',plan:'start',stories_used:29,plan_expires_at:new Date(Date.now()+864e5).toISOString(),has_bc:true,created_at:new Date(Date.now()-45*864e5).toISOString()},
+    {id:141516171,username:'beauty_pro',full_name:'Beauty Studio Pro',plan:'pro',stories_used:0,plan_expires_at:new Date(Date.now()+28*864e5).toISOString(),has_bc:true,created_at:new Date(Date.now()-2*864e5).toISOString()},
+  ];
+  renderUsers(allUsers);
+}
+
+function mockLog(){
+  const n=Date.now();
+  const rows=[
+    {id:201,user_id:111222333,media_type:'photo',scheduled_at:new Date(n-3600000).toISOString(),status:'posted',error_text:null},
+    {id:202,user_id:444555666,media_type:'video',scheduled_at:new Date(n-7200000).toISOString(),status:'failed',error_text:'BUSINESS_CONNECTION_REVOKED: User revoked bot access to their business account'},
+    {id:203,user_id:777888999,media_type:'photo',scheduled_at:new Date(n+3600000).toISOString(),status:'pending',error_text:null},
+    {id:204,user_id:101112131,media_type:'photo',scheduled_at:new Date(n-86400000).toISOString(),status:'posted',error_text:null},
+    {id:205,user_id:141516171,media_type:'video',scheduled_at:new Date(n-172800000).toISOString(),status:'cancelled',error_text:null},
+    {id:206,user_id:444555666,media_type:'photo',scheduled_at:new Date(n-900000).toISOString(),status:'failed',error_text:'STORY_PERIOD_INVALID: active_period value is not supported'},
+  ];
+  renderLog(rows.filter(r=>!logFilter||r.status===logFilter));
+}
+</script>
+</body>
+</html>
