@@ -2,22 +2,22 @@
 # Установка: pip install -r requirements.txt
 
 # ── Telegram ──────────────────────────────────────────────
-aiogram==3.13.1
+aiogram
 
 # ── Web Framework ─────────────────────────────────────────
-fastapi==0.115.5
-uvicorn[standard]==0.32.1
-python-multipart==0.0.12         # Для UploadFile / Form
+fastapi
+uvicorn[standard]
+python-multipart       # Для UploadFile / Form
 
 # ── Database ──────────────────────────────────────────────
-sqlalchemy==2.0.36
-aiosqlite==0.20.0
+sqlalchemy
+aiosqlite
 
 # ── Scheduler ─────────────────────────────────────────────
-apscheduler==3.10.4
+apscheduler
 
 # ── Settings ──────────────────────────────────────────────
-pydantic-settings==2.6.1
+pydantic-settings
 
 # ── Utilities ─────────────────────────────────────────────
-python-dotenv==1.0.1
+python-dotenv
