@@ -1,27 +1,38 @@
 # database.py
-# SQLAlchemy async engine, Base, session factory.
-# Все ORM-модели импортируются здесь для автосоздания таблиц.
+# SQLAlchemy 2.x async engine, Base, session factory.
+# Совместимо с: sqlalchemy==2.0.x, aiosqlite==0.20.x, Python 3.11+
+#
+# ВАЖНО: connect_args={"check_same_thread": False} нужен ТОЛЬКО для sqlite.
+# При смене на PostgreSQL — убрать этот параметр.
 
 from __future__ import annotations
 import enum
 from datetime import datetime, timezone
-from typing import AsyncGenerator
+from collections.abc import AsyncGenerator          # typing.AsyncGenerator deprecated в 3.13
 
 from sqlalchemy import (
     Boolean, DateTime, Enum, ForeignKey, Integer, String, Text, func,
 )
 from sqlalchemy.ext.asyncio import (
-    AsyncSession, async_sessionmaker, create_async_engine,
+    AsyncAttrs,                                     # новый миксин SQLAlchemy 2.0
+    AsyncSession,
+    async_sessionmaker,
+    create_async_engine,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 from config import settings
 
 # ── Engine & Session ─────────────────────────────────────────────────────────
+# NullPool обязателен для SQLite + async чтобы избежать "Cannot operate on closed database"
+from sqlalchemy.pool import NullPool
+
 engine = create_async_engine(
     settings.DATABASE_URL,
     echo=False,
-    connect_args={"check_same_thread": False},
+    # NullPool нужен только для SQLite (aiosqlite не поддерживает пул соединений)
+    poolclass=NullPool if "sqlite" in settings.DATABASE_URL else None,
+    connect_args={"check_same_thread": False} if "sqlite" in settings.DATABASE_URL else {},
 )
 
 AsyncSessionLocal = async_sessionmaker(
@@ -51,11 +62,14 @@ async def init_db() -> None:
 
 
 # ── Base ─────────────────────────────────────────────────────────────────────
-class Base(DeclarativeBase):
+# AsyncAttrs — миксин SQLAlchemy 2.0+, нужен для корректной ленивой загрузки
+# в async-контексте. DeclarativeBase — единственный базовый класс в SA 2.x.
+class Base(AsyncAttrs, DeclarativeBase):
     pass
 
 
 def utcnow() -> datetime:
+    # datetime.utcnow() deprecated в Python 3.12 — используем timezone.utc
     return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
