@@ -26,7 +26,7 @@ class Settings(BaseSettings):
     ADMIN_SECRET: str = ""              # Bearer-токен для /api/admin/* (опционально)
 
     # ── База данных ───────────────────────────────────────────────
-    DATABASE_URL: str = "sqlite+aiosqlite:///./storymaker.db"
+    DATABASE_URL: str = "sqlite+aiosqlite:///./data/storymaker.db"
 
     # ── Тарифы и Star-цены ───────────────────────────────────────
     PLAN_FREE_LIMIT: int = 5            # Историй в месяц на бесплатном тарифе
@@ -38,7 +38,7 @@ class Settings(BaseSettings):
 
     # ── FastAPI / Mini App ────────────────────────────────────────
     APP_HOST: str = "0.0.0.0"
-    APP_PORT: int = 8000
+    APP_PORT: int = 2997
     APP_URL: str = ""                   # Публичный URL Mini App
 
     # ── Медиафайлы ────────────────────────────────────────────────
