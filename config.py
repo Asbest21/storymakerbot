@@ -23,7 +23,7 @@ class Settings(BaseSettings):
 
     # ── Администраторы ────────────────────────────────────────────
     ADMIN_IDS: list[int] = [6226081631]           # telegram_user_id администраторов
-    ADMIN_SECRET: str = ""              # Bearer-токен для /api/admin/* (опционально)
+    ADMIN_SECRET: str = "https://storymaker.bothost.tech"              # Bearer-токен для /api/admin/* (опционально)
 
     # ── База данных ───────────────────────────────────────────────
     DATABASE_URL: str = "sqlite+aiosqlite:///./data/storymaker.db"
