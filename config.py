@@ -38,7 +38,8 @@ class Settings(BaseSettings):
 
     # ── FastAPI / Mini App ────────────────────────────────────────
     APP_HOST: str = "0.0.0.0"
-    APP_PORT: int = 2997
+    APP_PORT: int = 3000
+
     APP_URL: str = ""                   # Публичный URL Mini App
 
     # ── Медиафайлы ────────────────────────────────────────────────
