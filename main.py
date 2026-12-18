@@ -145,12 +145,10 @@ async def health():
 # ── Запуск ────────────────────────────────────────────────────────────────
 if __name__ == "__main__":
     uvicorn.run(
-        "main:app",
+        app,
         host=settings.APP_HOST,
         port=settings.APP_PORT,
-        # loop="asyncio" — явный выбор event loop, совместим с aiogram 3.x
         loop="asyncio",
-        # access_log=False — уменьшает шум в логах на проде
         access_log=True,
         reload=False,
     )
